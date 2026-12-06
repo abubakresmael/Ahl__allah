@@ -1,0 +1,15 @@
+{
+  "name": "أهل الله وخاصته",
+  "short_name": "أهل الله",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1318",
+  "theme_color": "#0e1318",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
