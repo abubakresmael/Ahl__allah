@@ -1,0 +1,78 @@
+/* ============================================================
+   Service Worker — أهل الله وخاصته
+   الهدف: الموقع يفتح بدون نت بعد أول زيارة.
+   أي حاجة من النت (فايربيز، الخطوط، التلاوات) بتسيبها للنت زي ما هي.
+   ============================================================ */
+
+const CACHE = 'ahl-allah-v1';
+
+// ملفات الموقع الأساسية اللي بتتحفظ أول مرة
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon.svg'
+];
+
+// 1) التثبيت: نحفظ ملفات الموقع على الجهاز
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // كل ملف لوحده، عشان لو ملف واحد مش موجود التثبيت مايفشلش كله
+    await Promise.all(SHELL.map((url) =>
+      cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
+    ));
+    await self.skipWaiting();
+  })());
+});
+
+// 2) التفعيل: نمسح أي نسخة قديمة من الكاش
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// 3) الطلبات
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // أي حاجة مش من نفس الموقع (فايربيز / خطوط / تلاوات) نسيها للنت
+  if (url.origin !== self.location.origin) return;
+
+  // فتح صفحة الموقع: الأحدث من النت الأول (عشان تعديلاتك تظهر)،
+  // ولو مفيش نت نرجّع النسخة المحفوظة
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(req);
+        const cache = await caches.open(CACHE);
+        if (fresh && fresh.ok) cache.put('./index.html', fresh.clone());
+        return fresh;
+      } catch (e) {
+        const cache = await caches.open(CACHE);
+        const saved = (await cache.match('./index.html')) || (await cache.match('./'));
+        return saved || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // باقي ملفات الموقع: من الكاش الأول، ولو مش موجودة نجيبها من النت ونحفظها
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    try {
+      const fresh = await fetch(req);
+      if (fresh && fresh.ok) cache.put(req, fresh.clone());
+      return fresh;
+    } catch (e) {
+      return Response.error();
+    }
+  })());
+});
